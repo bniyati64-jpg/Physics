@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>A-Level Physics: Krillion</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ======================================================
+     * 1. RESET & DARKER ABYSSAL PALETTE
+     * ====================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-surface: #0c2c44;
+      --bg-mid: #081c2e;
+      --bg-deep: #051220;
+      --bg-abyss: #030a12;
+
+      --panel-bg: #0f1b2b;
+      --panel-bg-dark: #09121e;
+      --panel-border: #1f334a;
+
+      --cyan: #4dd0e1;
+      --cyan-bright: #7cecff;
+      --amber: #f5b942;
+      --purple: #b97cff;
+      --coral: #e95f76;
+      --coral-dark: #b93d53;
+      --gold: #f7c948;
+
+      --text-white: #edf6fc;
+      --text-muted: #6f8da6;
+
+      --font-pixel: 'Silkscreen', 'Courier New', monospace;
+      --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-abyss);
+      color: var(--text-white);
+      font-family: var(--font-mono);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    .pixel-box {
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      clip-path: polygon(
+        8px 0, calc(100% - 8px) 0,
+        100% 8px, 100% calc(100% - 8px),
+        calc(100% - 8px) 100%, 8px 100%,
+        0 calc(100% - 8px), 0 8px
+      );
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.05), inset 0 -3px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .pixel-btn {
+      font-family: var(--font-pixel);
+      cursor: pointer;
+      border: none;
+      clip-path: polygon(
+        4px 0, calc(100% - 4px) 0,
+        100% 4px, 100% calc(100% - 4px),
+        calc(100% - 4px) 100%, 4px 100%,
+        0 calc(100% - 4px), 0 4px
+      );
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+    .pixel-btn:active:not(:disabled) { transform: translateY(2px); }
+    .pixel-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Subtle CRT scanline overlay (lightweight CSS only) */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.06) 0px,
+        rgba(0, 0, 0, 0.06) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    /* ======================================================
+     * 2. SCROLLING OCEAN WORLD (GPU-accelerated translate3d)
+     * ====================================================== */
+    #viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-abyss);
+    }
+
+    /* Maps 0m to -1050m across 2520px (2.4px per meter) */
+    #ocean-world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2900px;
+      transform: translate3d(0, 0, 0);
+      background: linear-gradient(
+        180deg,
+        #0c2c44 0%,
+        #0a253b 14%,
+        #081c2e 32%,
+        #051322 56%,
+        #040d18 78%,
+        #030a12 100%
+      );
+      will-change: transform;
+    }
+
+    /* Subtle top surface sheen line */
+    #surface-band {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 150px;
+      background: linear-gradient(180deg, rgba(24, 72, 108, 0.5) 0%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* Volumetric diagonal sunbeams */
+    .sunbeam {
+      position: absolute;
+      top: 0;
+      height: 1400px;
+      background: linear-gradient(180deg, rgba(124, 236, 255, 0.08) 0%, rgba(124, 236, 255, 0.025) 45%, transparent 100%);
+      transform-origin: top center;
+      pointer-events: none;
+    }
+    .sunbeam-1 { left: 10%; width: 120px; transform: skewX(-16deg); }
+    .sunbeam-2 { left: 32%; width: 170px; transform: skewX(-13deg); opacity: 0.85; }
+    .sunbeam-3 { left: 60%; width: 145px; transform: skewX(-15deg); opacity: 0.7; }
+    .sunbeam-4 { left: 80%; width: 100px; transform: skewX(-11deg); opacity: 0.55; }
+
+    /* Swimming dark silhouette fish */
+    .fish-sprite {
+      position: absolute;
+      opacity: 0.78;
+      pointer-events: none;
+      will-change: transform;
+    }
+    @keyframes swimRight {
+      0% { transform: translateX(-60px); }
+      100% { transform: translateX(calc(100vw + 80px)); }
+    }
+    @keyframes swimLeft {
+      0% { transform: translateX(calc(100vw + 80px)) scaleX(-1); }
+      100% { transform: translateX(-80px) scaleX(-1); }
+    }
+
+    /* Pixel-art kelp silhouettes along bottom-left and bottom-right */
+    .kelp-cluster {
+      position: fixed;
+      bottom: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+    .kelp-cluster.visible {
+      opacity: 0.92;
+    }
+    #kelp-left { left: 0; }
+    #kelp-right { right: 14px; }
+
+    /* Horizontal dashed tier lines inside #ocean-world */
+    .tier-line {
+      position: absolute;
+      left: 0;
+      right: 68px;
+      height: 0;
+      border-top: 2px dashed rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+      z-index: 7;
+    }
+    .tier-line-label {
+      position: absolute;
+      right: 12px;
+      top: -19px;
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .tier-line.too-clever { border-top-color: rgba(245, 185, 66, 0.65); }
+    .tier-line.too-clever .tier-line-label { color: var(--amber); }
+
+    .tier-line.schooler { border-top-color: rgba(77, 208, 225, 0.65); }
+    .tier-line.schooler .tier-line-label { color: var(--cyan-bright); }
+
+    .tier-line.deep-cut { border-top-color: rgba(185, 124, 255, 0.7); }
+    .tier-line.deep-cut .tier-line-label { color: var(--purple); }
+
+    .tier-line.krillion { border-top-color: rgba(233, 95, 118, 0.82); }
+    .tier-line.krillion .tier-line-label { color: var(--coral); }
+
+    /* Real-world depth landmark labels */
+    .landmark {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: rgba(154, 186, 210, 0.62);
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .landmark .lm-dash {
+      width: 24px;
+      height: 1px;
+      background: rgba(154, 186, 210, 0.35);
+    }
+    .landmark.left { left: 22px; }
+    .landmark.right { right: 78px; text-align: right; }
+
+    /* Right-side vertical depth ruler inside #ocean-world */
+    #depth-ruler {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 68px;
+      height: 100%;
+      border-right: 2px solid rgba(124, 236, 255, 0.22);
+      pointer-events: none;
+      z-index: 8;
+    }
+    .ruler-tick {
+      position: absolute;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transform: translateY(-50%);
+    }
+    .ruler-tick .tick-line { height: 2px; background: rgba(145, 195, 222, 0.4); }
+    .ruler-tick.major .tick-line { width: 16px; background: rgba(145, 195, 222, 0.82); }
+    .ruler-tick.minor .tick-line { width: 8px; }
+    .ruler-tick .tick-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(176, 212, 232, 0.72);
+    }
+
+    /* Fixed coral-pink "YOU" pointer on the right edge */
+    #you-pointer {
+      position: fixed;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #you-pointer.visible { opacity: 1; }
+    #you-pointer .you-label {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      color: var(--coral);
+      letter-spacing: 0.08em;
+      text-shadow: 0 0 6px rgba(233, 95, 118, 0.65);
+    }
+    #you-pointer .you-arrow {
+      width: 0;
+      height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-right: 8px solid var(--coral);
+    }
+
+    /* ======================================================
+     * 3. FIXED TOP HUD BAR (Notched Pixel Boxes)
+     * ====================================================== */
+    #top-hud {
+      position: fixed;
+      top: 12px;
+      left: 0;
+      right: 0;
+      z-index: 35;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 0 14px;
+      pointer-events: none;
+    }
+    #top-hud > * { pointer-events: auto; }
+
+    .hud-icon-btn {
+      width: 34px;
+      height: 34px;
+      background: rgba(15, 27, 43, 0.9);
+      border: 2px solid var(--panel-border);
+      color: #c8dceb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .hud-icon-btn:hover { border-color: var(--cyan); color: #fff; }
+
+    .hud-center-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .hud-stat-box {
+      min-width: 108px;
+      padding: 7px 14px 8px;
+    }
+    .hud-stat-label {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .hud-stat-value {
+      font-family: var(--font-pixel);
+      font-size: 19px;
+      line-height: 1;
+      font-weight: 700;
+    }
+    #hud-depth {
+      color: var(--cyan-bright);
+      text-shadow: 0 0 8px rgba(77, 208, 225, 0.45);
+    }
+    #hud-score {
+      color: var(--coral);
+      text-align: right;
+    }
+
+    #hud-pips-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+    #hud-pips { display: flex; gap: 4px; }
+    .pip {
+      width: 13px;
+      height: 13px;
+      background: #132133;
+      border: 2px solid #060c14;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+    .pip.active {
+      background: var(--coral);
+      border-color: #ffd3dc;
+      transform: scale(1.1);
+    }
+    .pip.done-too-clever { background: var(--amber); }
+    .pip.done-schooler { background: var(--cyan); }
+    .pip.done-deep-cut { background: var(--purple); }
+    .pip.done-krillion { background: var(--coral); }
+    .pip.done-miss { background: #3b4f66; }
+
+    #hud-prompt-counter {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      color: #8fa9be;
+    }
+
+    /* ======================================================
+     * 4. PROMPT CARD (Idle Input State)
+     * ====================================================== */
+    #prompt-stage {
+      position: fixed;
+      top: 26vh;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, calc(100vw - 32px));
+      z-index: 25;
+      transition: opacity 0.25s ease, transform 0.35s ease;
+    }
+    #prompt-stage.hidden-stage {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(-20px);
+    }
+    #prompt-card { padding: 24px 26px 20px; }
+    #prompt-kicker {
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--coral);
+      margin-bottom: 10px;
+    }
+    #prompt-text {
+      font-family: var(--font-mono);
+      font-size: clamp(20px, 3.2vw, 27px);
+      font-weight: 800;
+      line-height: 1.28;
+      color: var(--text-white);
+      margin-bottom: 14px;
+    }
+    #prompt-sub {
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+    }
+
+    /* ======================================================
+     * 5. DIVING ANSWER PILL & TRAILING BUBBLE STREAM
+     * ====================================================== */
+    #dive-pill-stage {
+      position: fixed;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      z-index: 28;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+    #dive-pill-stage.active {
+      display: flex;
+    }
+    #dive-answer-pill {
+      padding: 12px 24px;
+      background: #0c1a2b;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 18px rgba(77, 208, 225, 0.32);
+      font-family: var(--font-pixel);
+      font-size: clamp(16px, 2.8vw, 22px);
+      color: var(--cyan-bright);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    #dive-krill-svg {
+      width: 44px;
+      height: 44px;
+      filter: drop-shadow(0 0 8px rgba(233, 95, 118, 0.9)) drop-shadow(0 0 18px rgba(233, 95, 118, 0.45));
+      animation: krillBobDive 0.5s ease-in-out infinite alternate;
+    }
+    @keyframes krillBobDive {
+      from { transform: translateY(-4px) rotate(12deg); }
+      to { transform: translateY(4px) rotate(24deg); }
+    }
+
+    /* Fixed bubble/fish stream rising above the pill or reveal creature */
+    .stream-bubble {
+      position: fixed;
+      border: 1.5px solid rgba(124, 236, 255, 0.72);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 22;
+      animation: streamBubbleUp linear forwards;
+    }
+    @keyframes streamBubbleUp {
+      0% { opacity: 0.9; transform: translate(0, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(var(--dx, 0px), -260px) scale(1.1); }
+    }
+
+    .mini-glow-fish {
+      position: fixed;
+      pointer-events: none;
+      z-index: 27;
+      opacity: 0.9;
+      filter: drop-shadow(0 0 6px rgba(124, 236, 255, 0.8));
+      animation: miniFishFlutter 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes miniFishFlutter {
+      from { transform: translateY(-5px) translateX(-4px); }
+      to { transform: translateY(5px) translateX(6px); }
+    }
+
+    /* ======================================================
+     * 6. SETTLED TIER REVEAL STATE (Matches Screenshot 2)
+     * ====================================================== */
+    #reveal-stage {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -48%);
+      width: min(500px, calc(100vw - 32px));
+      text-align: center;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+    #reveal-stage.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+    }
+    #reveal-creature {
+      width: 66px;
+      height: 66px;
+      margin: 0 auto 14px;
+      animation: creatureFloat 2.4s ease-in-out infinite;
+    }
+    @keyframes creatureFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    #reveal-tier-title {
+      font-family: var(--font-pixel);
+      font-size: clamp(24px, 5vw, 34px);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    #reveal-answer {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-white);
+      margin-bottom: 8px;
+    }
+    #reveal-meta {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      margin-bottom: 10px;
+    }
+    #reveal-tagline {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 420px;
+      margin: 0 auto 16px;
+    }
+    #reveal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Fixed bottom DESCEND ▼ button */
+    #descend-btn {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 32;
+      padding: 13px 34px;
+      background: #0a1b2d;
+      border: 2px solid var(--cyan-bright);
+      box-shadow: 0 0 18px rgba(77, 208, 225, 0.28);
+      color: var(--cyan-bright);
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      display: none;
+    }
+    #descend-btn.visible { display: inline-block; }
+
+    /* Ambient floating krill in idle / reveal */
+    #ambient-krill {
+      position: fixed;
+      left: 7%;
+      top: 34%;
+      z-index: 18;
+      pointer-events: none;
+      animation: ambientKrillFloat 3.2s ease-in-out infinite;
+    }
+    @keyframes ambientKrillFloat {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      50% { transform: translateY(-10px) rotate(6deg); }
+    }
+    #ambient-krill.hidden { opacity: 0; }
+
+    /* ======================================================
+     * 7. BOTTOM DIVE INPUT DOCK
+     * ====================================================== */
+    #dive-dock {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(680px, calc(100vw - 24px));
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #dive-dock.hidden-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(16px);
+    }
+
+    #timer-ring-wrap {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+    }
+    #timer-ring-svg { width: 54px; height: 54px; transform: rotate(-90deg); }
+    #timer-ring-bg { fill: rgba(6, 15, 25, 0.88); stroke: #182b3e; stroke-width: 4; }
+    #timer-ring-fg { fill: none; stroke: var(--cyan); stroke-width: 4; }
+    #timer-ring-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      color: var(--cyan-bright);
+    }
+    #timer-ring-wrap.urgent #timer-ring-fg { stroke: var(--coral); }
+    #timer-ring-wrap.urgent #timer-ring-text { color: var(--coral); }
+
+    #answer-input {
+      flex: 1;
+      height: 50px;
+      padding: 0 16px;
+      background: rgba(7, 16, 27, 0.94);
+      border: 2px solid var(--cyan);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      outline: none;
+    }
+    #answer-input::placeholder { color: rgba(111, 141, 166, 0.72); }
+
+    #dive-btn {
+      height: 50px;
+      padding: 0 22px;
+      background: var(--coral);
+      color: #190a10;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      box-shadow: inset 0 -4px 0 var(--coral-dark);
+      flex-shrink: 0;
+    }
+
+    @keyframes dockShake {
+      0%, 100% { transform: translateX(-50%); }
+      22%, 66% { transform: translateX(calc(-50% - 8px)); }
+      44%, 88% { transform: translateX(calc(-50% + 8px)); }
+    }
+    #dive-dock.shake { animation: dockShake 0.3s ease; }
+
+    /* ======================================================
+     * 8. MISS / BOARD / SUMMARY OVERLAYS
+     * ====================================================== */
+    #miss-notice {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 29;
+      background: rgba(24, 12, 20, 0.94);
+      border: 1px solid var(--coral);
+      padding: 8px 14px;
+      font-size: 12px;
+      color: #ffd0d9;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+    #miss-notice.visible { display: flex; }
+
+    #board-modal, #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 10, 18, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #board-modal.visible, #summary-overlay.visible { display: flex; }
+
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: 84vh;
+      overflow-y: auto;
+      padding: 24px;
+    }
+    .board-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      background: var(--panel-bg-dark);
+      border-left: 3px solid var(--panel-border);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .board-row.t-too-clever { border-left-color: var(--amber); }
+    .board-row.t-schooler { border-left-color: var(--cyan); }
+    .board-row.t-deep-cut { border-left-color: var(--purple); }
+    .board-row.t-krillion { border-left-color: var(--coral); }
+
+    @media (max-width: 640px) {
+      .hud-center-group { gap: 6px; }
+      .hud-stat-box { min-width: 78px; padding: 5px 8px; }
+      .hud-stat-value { font-size: 15px; }
+      .pip { width: 10px; height: 10px; }
+      #dive-btn { padding: 0 14px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- TOP HUD -->
+  <header id="top-hud">
+    <button id="menu-btn" class="hud-icon-btn pixel-btn" title="Restart Run" aria-label="Restart">≡</button>
+
+    <div class="hud-center-group">
+      <div class="hud-stat-box pixel-box">
+        <div class="hud-stat-label">Depth</div>
+        <div id="hud-depth" class="hud-stat-value">0m</div>
+      </div>
+
+      <div id="hud-pips-wrap">
+        <div id="hud-pips"></div>
+        <div id="hud-prompt-counter">PROMPT 1 OF 7</div>
+      </div>
+
+      <div class="hud-stat-box pixel-box" style="text-align:right;">
+        <div class="hud-stat-label">Score</div>
+        <div id="hud-score" class="hud-stat-value">0</div>
+      </div>
+    </div>
+
+    <button id="mute-btn" class="hud-icon-btn pixel-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+  </header>
+
+  <!-- RIGHT-SIDE "YOU" POINTER -->
+  <div id="you-pointer" aria-hidden="true">
+    <span class="you-label">YOU</span>
+    <span class="you-arrow"></span>
+  </div>
+
+  <!-- SCROLLING OCEAN WORLD -->
+  <main id="viewport">
+    <div id="ocean-world">
+      <div id="surface-band"></div>
+      <div class="sunbeam sunbeam-1"></div>
+      <div class="sunbeam sunbeam-2"></div>
+      <div class="sunbeam sunbeam-3"></div>
+      <div class="sunbeam sunbeam-4"></div>
+
+      <div id="ambient-life"></div>
+      <div id="tier-lines-layer"></div>
+      <div id="landmarks-layer"></div>
+      <div id="depth-ruler"></div>
+    </div>
+  </main>
+
+  <!-- PIXEL-ART KELP SILHOUETTES (visible while diving/settled) -->
+  <div id="kelp-left" class="kelp-cluster" aria-hidden="true">
+    <svg width="110" height="220" viewBox="0 0 110 220" shape-rendering="crispEdges">
+      <rect x="28" y="40" width="8" height="180" fill="#061220" />
+      <rect x="14" y="60" width="16" height="8" fill="#061220" />
+      <rect x="36" y="76" width="18" height="8" fill="#061220" />
+      <rect x="10" y="96" width="18" height="8" fill="#061220" />
+      <rect x="36" y="116" width="20" height="8" fill="#061220" />
+      <rect x="12" y="140" width="18" height="8" fill="#061220" />
+      <rect x="36" y="160" width="20" height="8" fill="#061220" />
+      <rect x="74" y="110" width="8" height="110" fill="#061220" />
+      <rect x="60" y="130" width="14" height="8" fill="#061220" />
+      <rect x="82" y="150" width="16" height="8" fill="#061220" />
+      <rect x="58" y="176" width="16" height="8" fill="#061220" />
+    </svg>
+  </div>
+  <div id="kelp-right" class="kelp-cluster" aria-hidden="true">
+    <svg width="96" height="190" viewBox="0 0 96 190" shape-rendering="crispEdges">
+      <rect x="56" y="20" width="8" height="170" fill="#061220" />
+      <rect x="38" y="42" width="18" height="8" fill="#061220" />
+      <rect x="64" y="66" width="16" height="8" fill="#061220" />
+      <rect x="36" y="94" width="20" height="8" fill="#061220" />
+      <rect x="64" y="120" width="18" height="8" fill="#061220" />
+      <rect x="40" y="146" width="18" height="8" fill="#061220" />
+    </svg>
+  </div>
+
+  <!-- AMBIENT GLOWING CORAL KRILL -->
+  <div id="ambient-krill" aria-hidden="true">
+    <svg width="42" height="42" viewBox="0 0 24 24" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 8px rgba(233,95,118,0.85));">
+      <rect x="12" y="4" width="4" height="2" fill="#ff9eb0" />
+      <rect x="10" y="6" width="6" height="4" fill="#e95f76" />
+      <rect x="8" y="8" width="4" height="6" fill="#e95f76" />
+      <rect x="8" y="14" width="6" height="4" fill="#ff6f87" />
+      <rect x="10" y="16" width="6" height="4" fill="#c9445b" />
+      <rect x="14" y="18" width="4" height="2" fill="#ff9eb0" />
+      <rect x="14" y="7" width="2" height="2" fill="#09121e" />
+    </svg>
+  </div>
+
+  <!-- PROMPT CARD -->
+  <section id="prompt-stage">
+    <div id="prompt-card" class="pixel-box">
+      <div id="prompt-kicker">PROMPT 1 OF 7</div>
+      <h1 id="prompt-text">Loading prompt...</h1>
+      <div id="prompt-sub">▼ rarer answers sink deeper ▼</div>
+    </div>
+  </section>
+
+  <!-- DIVING ANSWER PILL & SINKING KRILL -->
+  <div id="dive-pill-stage" aria-hidden="true">
+    <div id="dive-answer-pill" class="pixel-box">“PHYSICIST”</div>
+    <svg id="dive-krill-svg" viewBox="0 0 24 24" shape-rendering="crispEdges">
+      <rect x="12" y="4" width="4" height="2" fill="#ff9eb0" />
+      <rect x="10" y="6" width="6" height="4" fill="#e95f76" />
+      <rect x="8" y="8" width="4" height="6" fill="#e95f76" />
+      <rect x="8" y="14" width="6" height="4" fill="#ff6f87" />
+      <rect x="10" y="16" width="6" height="4" fill="#c9445b" />
+      <rect x="14" y="18" width="4" height="2" fill="#ff9eb0" />
+      <rect x="14" y="7" width="2" height="2" fill="#09121e" />
+    </svg>
+  </div>
+
+  <!-- SETTLED TIER REVEAL -->
+  <section id="reveal-stage">
+    <div id="reveal-creature"></div>
+    <div id="reveal-tier-title">SCHOOLER</div>
+    <div id="reveal-answer">“Answer”</div>
+    <div id="reveal-meta">+30 PTS · sink 300m</div>
+    <p id="reveal-tagline">Solid — swims with the school.</p>
+    <div id="reveal-actions">
+      <button id="view-board-btn" type="button" class="pixel-btn" style="padding:8px 14px; background:#112236; color:var(--text-muted); font-size:10px; border:1px solid var(--panel-border);">
+        VIEW DEPTH BOARD
+      </button>
+    </div>
+  </section>
+
+  <button id="descend-btn" type="button" class="pixel-btn">DESCEND ▼</button>
+
+  <!-- MISS RETRY NOTICE -->
+  <div id="miss-notice">
+    <span id="miss-text">Not recognized in this bank — try another!</span>
+    <button id="surface-btn" type="button" class="pixel-btn" style="padding:5px 10px; background:var(--coral); color:#1b0a10; font-size:10px;">
+      SURFACE
+    </button>
+  </div>
+
+  <!-- BOTTOM DIVE DOCK -->
+  <form id="dive-dock" autocomplete="off">
+    <div id="timer-ring-wrap">
+      <svg id="timer-ring-svg" viewBox="0 0 60 60">
+        <circle id="timer-ring-bg" cx="30" cy="30" r="25" />
+        <circle id="timer-ring-fg" cx="30" cy="30" r="25" stroke-dasharray="157.08" stroke-dashoffset="0" />
+      </svg>
+      <div id="timer-ring-text">25</div>
+    </div>
+
+    <input
+      id="answer-input"
+      type="text"
+      placeholder="type one answer..."
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+    />
+
+    <button id="dive-btn" type="submit" class="pixel-btn">DIVE</button>
+  </form>
+
+  <!-- DEPTH BOARD MODAL -->
+  <div id="board-modal">
+    <div class="modal-card pixel-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="font-family:var(--font-pixel); font-size:14px; color:var(--cyan-bright);">DEPTH BOARD</h3>
+        <button id="close-board-btn" type="button" class="pixel-btn" style="padding:6px 12px; background:#192d44; color:#fff; font-size:10px;">CLOSE</button>
+      </div>
+      <div id="board-list"></div>
+    </div>
+  </div>
+
+  <!-- END-OF-RUN SUMMARY OVERLAY -->
+  <div id="summary-overlay">
+    <div class="modal-card pixel-box">
+      <div style="font-family:var(--font-pixel); font-size:10px; color:var(--coral); letter-spacing:0.14em; margin-bottom:6px;">
+        EXPEDITION COMPLETE
+      </div>
+      <h2 id="sum-rank" style="font-family:var(--font-pixel); font-size:22px; color:var(--gold); margin-bottom:12px;">
+        Midwater Diver
+      </h2>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;">
+        <div style="background:var(--panel-bg-dark); padding:12px; border:1px solid var(--panel-border);">
+          <div style="font-family:var(--font-pixel); font-size:9px; color:var(--text-muted);">TOTAL DEPTH</div>
+          <div id="sum-depth" style="font-family:var(--font-pixel); font-size:22px; color:var(--cyan-bright); margin-top:4px;">0m</div>
+        </div>
+        <div style="background:var(--panel-bg-dark); padding:12px; border:1px solid var(--panel-border);">
+          <div style="font-family:var(--font-pixel); font-size:9px; color:var(--text-muted);">TOTAL SCORE</div>
+          <div id="sum-score" style="font-family:var(--font-pixel); font-size:22px; color:var(--coral); margin-top:4px;">0</div>
+        </div>
+      </div>
+      <div id="sum-breakdown" style="margin-bottom:18px;"></div>
+      <button id="play-again-btn" type="button" class="pixel-btn" style="width:100%; padding:14px; background:var(--coral); color:#1b0a10; font-size:14px; font-weight:700;">
+        DIVE AGAIN
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* --------------------------------------------------
+       * 1. SAFE CENTRAL TIMER & RAF MANAGER
+       * -------------------------------------------------- */
+      let countdownId = null;
+      let diveRafId = null;
+      let bubbleIntervalId = null;
+      const activeTimeouts = new Set();
+
+      function safeTimeout(fn, ms) {
+        const id = window.setTimeout(() => {
+          activeTimeouts.delete(id);
+          fn();
+        }, ms);
+        activeTimeouts.add(id);
+        return id;
+      }
+
+      function clearAllTimers() {
+        if (countdownId !== null) { window.clearInterval(countdownId); countdownId = null; }
+        if (diveRafId !== null) { window.cancelAnimationFrame(diveRafId); diveRafId = null; }
+        if (bubbleIntervalId !== null) { window.clearInterval(bubbleIntervalId); bubbleIntervalId = null; }
+        activeTimeouts.forEach(id => window.clearTimeout(id));
+        activeTimeouts.clear();
+        state.isDiving = false;
+      }
+
+      /* --------------------------------------------------
+       * 2. SAFE WEB AUDIO API SYNTH
+       * -------------------------------------------------- */
+      const sfx = {
+        ctx: null,
+        muted: false,
+        unlock() {
+          if (this.muted) return;
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          } catch (_) {}
+        },
+        tone(freq, type, dur, vol, delay) {
+          if (this.muted) return;
+          try {
+            this.unlock();
+            if (!this.ctx) return;
+            const t = this.ctx.currentTime + (delay || 0);
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol || 0.08, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+          } catch (_) {}
+        },
+        dive() {
+          try {
+            this.unlock();
+            if (!this.ctx || this.muted) return;
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(340, t);
+            osc.frequency.exponentialRampToValueAtTime(88, t + 1.2);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.07, t + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 1.3);
+          } catch (_) {}
+        },
+        land(tier) {
+          if (tier === 'krillion') {
+            this.tone(523, 'triangle', 0.16, 0.1, 0);
+            this.tone(659, 'triangle', 0.16, 0.1, 0.08);
+            this.tone(784, 'triangle', 0.18, 0.11, 0.16);
+            this.tone(1046, 'sine', 0.4, 0.12, 0.24);
+          } else if (tier === 'deep-cut') {
+            this.tone(440, 'sine', 0.18, 0.09, 0);
+            this.tone(660, 'triangle', 0.28, 0.1, 0.1);
+          } else {
+            this.tone(980, 'sine', 0.22, 0.07, 0);
+          }
+        },
+        miss() {
+          this.tone(190, 'sawtooth', 0.14, 0.07, 0);
+          this.tone(135, 'sawtooth', 0.18, 0.06, 0.09);
+        }
+      };
+
+      /* --------------------------------------------------
+       * 3. TIER METADATA & PIXEL CREATURE SVGs
+       * -------------------------------------------------- */
+      const TIER_INFO = {
+        'too-clever': {
+          label: 'TOO CLEVER',
+          color: '#f5b942',
+          pts: 15,
+          depth: 150,
+          tagline: 'Sharp and obvious — caught near the sunlit surface.',
+          svg: '<svg width="66" height="66" viewBox="0 0 24 24" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 10px rgba(245,185,66,0.75));"><rect x="11" y="2" width="2" height="10" fill="#f5b942"/><rect x="9" y="12" width="6" height="6" fill="#ffd97d"/><rect x="10" y="18" width="4" height="2" fill="#f5b942"/><rect x="7" y="13" width="2" height="4" fill="#f5b942"/><rect x="15" y="13" width="2" height="4" fill="#f5b942"/></svg>'
+        },
+        'schooler': {
+          label: 'SCHOOLER',
+          color: '#7cecff',
+          pts: 30,
+          depth: 300,
+          tagline: 'Solid — swims with the school.',
+          svg: '<svg width="66" height="66" viewBox="0 0 24 24" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 10px rgba(124,236,255,0.85));"><rect x="8" y="8" width="10" height="8" fill="#4dd0e1"/><rect x="10" y="6" width="6" height="2" fill="#7cecff"/><rect x="10" y="16" width="6" height="2" fill="#2aa3b8"/><rect x="18" y="10" width="2" height="4" fill="#7cecff"/><rect x="4" y="8" width="4" height="2" fill="#4dd0e1"/><rect x="4" y="14" width="4" height="2" fill="#4dd0e1"/><rect x="6" y="10" width="2" height="4" fill="#2aa3b8"/><rect x="14" y="10" width="2" height="2" fill="#09121e"/></svg>'
+        },
+        'deep-cut': {
+          label: 'DEEP CUT',
+          color: '#b97cff',
+          pts: 60,
+          depth: 600,
+          tagline: 'Rare — thrives in the twilight zone.',
+          svg: '<svg width="66" height="66" viewBox="0 0 24 24" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 12px rgba(185,124,255,0.85));"><rect x="6" y="5" width="12" height="6" fill="#b97cff"/><rect x="8" y="3" width="8" height="2" fill="#dec0ff"/><rect x="7" y="11" width="2" height="9" fill="#9a5ae6"/><rect x="11" y="11" width="2" height="11" fill="#dec0ff"/><rect x="15" y="11" width="2" height="8" fill="#9a5ae6"/></svg>'
+        },
+        'krillion': {
+          label: 'KRILLION',
+          color: '#e95f76',
+          pts: 100,
+          depth: 950,
+          tagline: 'Abyssal legend — virtually nobody dives this deep.',
+          svg: '<svg width="66" height="66" viewBox="0 0 24 24" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 14px rgba(233,95,118,0.95));"><rect x="12" y="4" width="4" height="2" fill="#ff9eb0"/><rect x="10" y="6" width="6" height="4" fill="#e95f76"/><rect x="8" y="8" width="4" height="6" fill="#e95f76"/><rect x="8" y="14" width="6" height="4" fill="#ff6f87"/><rect x="10" y="16" width="6" height="4" fill="#f7c948"/><rect x="14" y="18" width="4" height="2" fill="#ff9eb0"/><rect x="14" y="7" width="2" height="2" fill="#09121e"/></svg>'
+        }
+      };
+
+      /* --------------------------------------------------
+       * 4. 18 ZERO-CALCULATION EDEXCEL A-LEVEL PHYSICS PROMPTS
+       * -------------------------------------------------- */
+      const PROMPTS = [
+        {
+          prompt: 'Name a particle in the Standard Model',
+          answers: [
+            { name: 'Electron', aliases: ['e-', 'e'], tier: 'too-clever' },
+            { name: 'Proton', aliases: ['p'], tier: 'too-clever' },
+            { name: 'Neutron', aliases: ['n'], tier: 'too-clever' },
+            { name: 'Photon', aliases: ['light'], tier: 'schooler' },
+            { name: 'Up quark', aliases: ['up'], tier: 'schooler' },
+            { name: 'Down quark', aliases: ['down'], tier: 'schooler' },
+            { name: 'Positron', aliases: ['e+', 'antielectron'], tier: 'schooler' },
+            { name: 'Electron neutrino', aliases: ['neutrino'], tier: 'deep-cut' },
+            { name: 'Muon', aliases: ['mu-'], tier: 'deep-cut' },
+            { name: 'Strange quark', aliases: ['strange'], tier: 'deep-cut' },
+            { name: 'Gluon', aliases: ['g'], tier: 'deep-cut' },
+            { name: 'W boson', aliases: ['w+', 'w-', 'w boson'], tier: 'deep-cut' },
+            { name: 'Z boson', aliases: ['z0'], tier: 'krillion' },
+            { name: 'Higgs boson', aliases: ['higgs'], tier: 'krillion' },
+            { name: 'Tau neutrino', aliases: ['tau'], tier: 'krillion' },
+            { name: 'Charm quark', aliases: ['charm', 'top quark', 'bottom quark'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a type of wave or part of the EM spectrum',
+          answers: [
+            { name: 'Visible light', aliases: ['light', 'visible'], tier: 'too-clever' },
+            { name: 'Radio waves', aliases: ['radio'], tier: 'too-clever' },
+            { name: 'Sound wave', aliases: ['sound'], tier: 'too-clever' },
+            { name: 'Microwaves', aliases: ['microwave'], tier: 'schooler' },
+            { name: 'Infrared', aliases: ['ir'], tier: 'schooler' },
+            { name: 'Ultraviolet', aliases: ['uv'], tier: 'schooler' },
+            { name: 'X-rays', aliases: ['xray', 'x rays'], tier: 'deep-cut' },
+            { name: 'Gamma rays', aliases: ['gamma'], tier: 'deep-cut' },
+            { name: 'Standing wave', aliases: ['stationary wave'], tier: 'deep-cut' },
+            { name: 'de Broglie wave', aliases: ['matter wave'], tier: 'krillion' },
+            { name: 'Evanescent wave', aliases: ['terahertz'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a physical quantity that is a vector',
+          answers: [
+            { name: 'Velocity', aliases: [], tier: 'too-clever' },
+            { name: 'Force', aliases: ['weight'], tier: 'too-clever' },
+            { name: 'Acceleration', aliases: ['deceleration'], tier: 'too-clever' },
+            { name: 'Displacement', aliases: [], tier: 'schooler' },
+            { name: 'Momentum', aliases: ['linear momentum'], tier: 'schooler' },
+            { name: 'Impulse', aliases: [], tier: 'schooler' },
+            { name: 'Electric field strength', aliases: ['e-field', 'electric field'], tier: 'deep-cut' },
+            { name: 'Gravitational field strength', aliases: ['g-field'], tier: 'deep-cut' },
+            { name: 'Magnetic flux density', aliases: ['b-field', 'magnetic field'], tier: 'deep-cut' },
+            { name: 'Angular momentum', aliases: ['angular velocity'], tier: 'krillion' },
+            { name: 'Torque', aliases: ['moment'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a source of background radiation',
+          answers: [
+            { name: 'Cosmic rays', aliases: ['space', 'sun'], tier: 'too-clever' },
+            { name: 'Rocks', aliases: ['granite', 'soil'], tier: 'too-clever' },
+            { name: 'Radon gas', aliases: ['radon'], tier: 'schooler' },
+            { name: 'Food and drink', aliases: ['food', 'bananas'], tier: 'schooler' },
+            { name: 'Medical X-rays', aliases: ['x-rays', 'medical'], tier: 'schooler' },
+            { name: 'Carbon-14', aliases: ['c-14', 'c14'], tier: 'deep-cut' },
+            { name: 'Potassium-40', aliases: ['k-40', 'k40'], tier: 'deep-cut' },
+            { name: 'Nuclear fallout', aliases: ['fallout', 'weapons testing'], tier: 'deep-cut' },
+            { name: 'Building materials', aliases: ['bricks', 'concrete'], tier: 'krillion' },
+            { name: 'Smoke detectors', aliases: ['americium', 'americium-241'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a component in an electric circuit',
+          answers: [
+            { name: 'Resistor', aliases: ['fixed resistor'], tier: 'too-clever' },
+            { name: 'Battery', aliases: ['cell', 'power supply'], tier: 'too-clever' },
+            { name: 'Bulb', aliases: ['lamp', 'filament lamp'], tier: 'too-clever' },
+            { name: 'Diode', aliases: ['led'], tier: 'schooler' },
+            { name: 'LDR', aliases: ['light dependent resistor'], tier: 'schooler' },
+            { name: 'Thermistor', aliases: ['ntc thermistor'], tier: 'schooler' },
+            { name: 'Capacitor', aliases: [], tier: 'deep-cut' },
+            { name: 'Potential divider', aliases: ['potentiometer'], tier: 'deep-cut' },
+            { name: 'Inductor', aliases: ['solenoid', 'coil'], tier: 'krillion' },
+            { name: 'Zener diode', aliases: ['hall probe'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a force that acts on a moving object',
+          answers: [
+            { name: 'Gravity', aliases: ['weight'], tier: 'too-clever' },
+            { name: 'Friction', aliases: [], tier: 'too-clever' },
+            { name: 'Air resistance', aliases: ['drag'], tier: 'too-clever' },
+            { name: 'Normal reaction', aliases: ['reaction', 'normal'], tier: 'schooler' },
+            { name: 'Tension', aliases: ['thrust'], tier: 'schooler' },
+            { name: 'Upthrust', aliases: ['buoyancy'], tier: 'deep-cut' },
+            { name: 'Viscous drag', aliases: ['viscosity'], tier: 'deep-cut' },
+            { name: 'Centripetal force', aliases: [], tier: 'deep-cut' },
+            { name: 'Lorentz force', aliases: ['magnetic force'], tier: 'krillion' },
+            { name: 'Coriolis force', aliases: [], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a property or behaviour of waves',
+          answers: [
+            { name: 'Reflection', aliases: [], tier: 'too-clever' },
+            { name: 'Refraction', aliases: [], tier: 'too-clever' },
+            { name: 'Diffraction', aliases: [], tier: 'schooler' },
+            { name: 'Interference', aliases: ['superposition'], tier: 'schooler' },
+            { name: 'Polarisation', aliases: ['polarization'], tier: 'deep-cut' },
+            { name: 'Coherence', aliases: [], tier: 'deep-cut' },
+            { name: 'Total internal reflection', aliases: ['tir'], tier: 'deep-cut' },
+            { name: 'Doppler effect', aliases: ['redshift'], tier: 'krillion' },
+            { name: 'Birefringence', aliases: ['double refraction'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name an SI base unit',
+          answers: [
+            { name: 'Metre', aliases: ['meter', 'm'], tier: 'too-clever' },
+            { name: 'Second', aliases: ['s'], tier: 'too-clever' },
+            { name: 'Kilogram', aliases: ['kg'], tier: 'too-clever' },
+            { name: 'Ampere', aliases: ['amp', 'a'], tier: 'schooler' },
+            { name: 'Kelvin', aliases: ['k'], tier: 'schooler' },
+            { name: 'Mole', aliases: ['mol'], tier: 'deep-cut' },
+            { name: 'Candela', aliases: ['cd'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a type of nuclear decay or emitted particle',
+          answers: [
+            { name: 'Alpha', aliases: ['alpha decay', 'alpha particle'], tier: 'too-clever' },
+            { name: 'Beta', aliases: ['beta decay', 'beta minus'], tier: 'too-clever' },
+            { name: 'Gamma', aliases: ['gamma ray', 'gamma emission'], tier: 'too-clever' },
+            { name: 'Positron', aliases: ['beta plus'], tier: 'schooler' },
+            { name: 'Neutron emission', aliases: ['neutron'], tier: 'deep-cut' },
+            { name: 'Electron antineutrino', aliases: ['antineutrino', 'neutrino'], tier: 'deep-cut' },
+            { name: 'Electron capture', aliases: ['internal conversion'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a stage in the life cycle of a star',
+          answers: [
+            { name: 'Red giant', aliases: [], tier: 'too-clever' },
+            { name: 'White dwarf', aliases: [], tier: 'too-clever' },
+            { name: 'Black hole', aliases: [], tier: 'too-clever' },
+            { name: 'Main sequence', aliases: ['main sequence star'], tier: 'schooler' },
+            { name: 'Supernova', aliases: [], tier: 'schooler' },
+            { name: 'Neutron star', aliases: ['pulsar'], tier: 'deep-cut' },
+            { name: 'Planetary nebula', aliases: ['nebula', 'protostar'], tier: 'deep-cut' },
+            { name: 'Red supergiant', aliases: [], tier: 'krillion' },
+            { name: 'Brown dwarf', aliases: ['magnetar', 'chandrasekhar limit'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a mechanical property of a solid material',
+          answers: [
+            { name: 'Density', aliases: [], tier: 'too-clever' },
+            { name: 'Strength', aliases: ['tensile strength'], tier: 'too-clever' },
+            { name: 'Stiffness', aliases: ['stiff'], tier: 'schooler' },
+            { name: 'Hardness', aliases: ['toughness'], tier: 'schooler' },
+            { name: 'Brittleness', aliases: ['brittle'], tier: 'schooler' },
+            { name: 'Young modulus', aliases: ['youngs modulus'], tier: 'deep-cut' },
+            { name: 'Ductility', aliases: ['ductile'], tier: 'deep-cut' },
+            { name: 'Malleability', aliases: ['malleable'], tier: 'deep-cut' },
+            { name: 'Elastic limit', aliases: ['yield point'], tier: 'krillion' },
+            { name: 'Hysteresis', aliases: ['creep'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name an assumption of an ideal gas',
+          answers: [
+            { name: 'Random motion', aliases: ['random'], tier: 'too-clever' },
+            { name: 'Elastic collisions', aliases: ['perfectly elastic'], tier: 'schooler' },
+            { name: 'Negligible volume', aliases: ['zero volume'], tier: 'deep-cut' },
+            { name: 'No intermolecular forces', aliases: ['no forces'], tier: 'deep-cut' },
+            { name: 'Negligible collision time', aliases: ['instantaneous collisions'], tier: 'krillion' },
+            { name: 'Isotropic distribution', aliases: ['newtonian mechanics'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a quantity that is conserved in physics',
+          answers: [
+            { name: 'Energy', aliases: [], tier: 'too-clever' },
+            { name: 'Momentum', aliases: ['linear momentum'], tier: 'too-clever' },
+            { name: 'Mass', aliases: [], tier: 'too-clever' },
+            { name: 'Charge', aliases: ['electric charge'], tier: 'schooler' },
+            { name: 'Angular momentum', aliases: [], tier: 'schooler' },
+            { name: 'Baryon number', aliases: ['baryons'], tier: 'deep-cut' },
+            { name: 'Lepton number', aliases: ['leptons'], tier: 'deep-cut' },
+            { name: 'Strangeness', aliases: [], tier: 'krillion' },
+            { name: 'Mass-energy', aliases: ['isospin'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a type of energy store or internal energy',
+          answers: [
+            { name: 'Kinetic', aliases: ['ke', 'kinetic energy'], tier: 'too-clever' },
+            { name: 'Thermal', aliases: ['heat'], tier: 'too-clever' },
+            { name: 'Chemical', aliases: ['chemical energy'], tier: 'too-clever' },
+            { name: 'Gravitational potential', aliases: ['gpe'], tier: 'schooler' },
+            { name: 'Elastic potential', aliases: ['strain energy'], tier: 'schooler' },
+            { name: 'Nuclear', aliases: ['nuclear energy'], tier: 'deep-cut' },
+            { name: 'Internal energy', aliases: [], tier: 'deep-cut' },
+            { name: 'Electrostatic potential', aliases: ['magnetic energy'], tier: 'krillion' },
+            { name: 'Rest mass energy', aliases: ['zero-point energy'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name an example of simple harmonic motion (SHM)',
+          answers: [
+            { name: 'Pendulum', aliases: ['simple pendulum'], tier: 'too-clever' },
+            { name: 'Mass on a spring', aliases: ['spring', 'bungee'], tier: 'too-clever' },
+            { name: 'Tuning fork', aliases: ['guitar string'], tier: 'schooler' },
+            { name: 'Bobbing buoy', aliases: ['floating block'], tier: 'deep-cut' },
+            { name: 'Atom in a crystal lattice', aliases: ['lattice vibration'], tier: 'krillion' },
+            { name: 'Torsion pendulum', aliases: ['l-c circuit'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a way to reduce heat loss or damping',
+          answers: [
+            { name: 'Insulation', aliases: ['lagging', 'foam'], tier: 'too-clever' },
+            { name: 'Vacuum', aliases: ['vacuum flask'], tier: 'schooler' },
+            { name: 'Reflective foil', aliases: ['shiny surface'], tier: 'schooler' },
+            { name: 'Lubrication', aliases: ['oil'], tier: 'deep-cut' },
+            { name: 'Streamlining', aliases: [], tier: 'deep-cut' },
+            { name: 'Critical damping', aliases: ['heavy damping'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a famous physicist from the A-Level course',
+          answers: [
+            { name: 'Newton', aliases: ['isaac newton'], tier: 'too-clever' },
+            { name: 'Einstein', aliases: ['albert einstein'], tier: 'too-clever' },
+            { name: 'Faraday', aliases: ['michael faraday'], tier: 'schooler' },
+            { name: 'Ohm', aliases: ['georg ohm'], tier: 'schooler' },
+            { name: 'Hooke', aliases: ['robert hooke'], tier: 'schooler' },
+            { name: 'Kepler', aliases: ['johannes kepler'], tier: 'deep-cut' },
+            { name: 'Lenz', aliases: ['heinrich lenz'], tier: 'deep-cut' },
+            { name: 'Planck', aliases: ['max planck'], tier: 'deep-cut' },
+            { name: 'Boltzmann', aliases: ['ludwig boltzmann'], tier: 'krillion' },
+            { name: 'de Broglie', aliases: ['louis de broglie'], tier: 'krillion' },
+            { name: 'Kirchhoff', aliases: ['gustav kirchhoff'], tier: 'krillion' }
+          ]
+        },
+        {
+          prompt: 'Name a law or rule in Edexcel A-Level Physics',
+          answers: [
+            { name: 'Ohms law', aliases: ['ohm law', 'ohm'], tier: 'too-clever' },
+            { name: 'Newtons laws', aliases: ['newtons first law', 'newtons second law', 'newtons third law'], tier: 'too-clever' },
+            { name: 'Hookes law', aliases: ['hooke'], tier: 'schooler' },
+            { name: 'Snells law', aliases: ['snell'], tier: 'schooler' },
+            { name: 'Kirchhoffs laws', aliases: ['kirchhoff'], tier: 'deep-cut' },
+            { name: 'Faradays law', aliases: ['faraday'], tier: 'deep-cut' },
+            { name: 'Lenzs law', aliases: ['lenz'], tier: 'deep-cut' },
+            { name: 'Stefan-Boltzmann law', aliases: ['wiens law', 'wien'], tier: 'krillion' },
+            { name: 'Coulombs law', aliases: ['stokes law', 'boyles law'], tier: 'krillion' }
+          ]
+        }
+      ];
+
+      /* --------------------------------------------------
+       * 5. FUZZY / LEVENSHTEIN MATCHER
+       * -------------------------------------------------- */
+      function normalize(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\b(the|a|an|of)\b/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function editDistance(a, b, limit) {
+        if (Math.abs(a.length - b.length) > limit) return limit + 1;
+        const m = a.length, n = b.length;
+        let prev = new Array(n + 1);
+        let curr = new Array(n + 1);
+        for (let j = 0; j <= n; j++) prev[j] = j;
+        for (let i = 1; i <= m; i++) {
+          curr[0] = i;
+          let minRow = curr[0];
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            const v = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+            curr[j] = v;
+            if (v < minRow) minRow = v;
+          }
+          if (minRow > limit) return limit + 1;
+          const tmp = prev; prev = curr; curr = tmp;
+        }
+        return prev[n];
+      }
+
+      function matchAnswer(rawInput, promptObj) {
+        const user = normalize(rawInput);
+        if (!user) return null;
+        for (const ans of promptObj.answers) {
+          const cands = [ans.name, ...(ans.aliases || [])].map(normalize);
+          if (cands.indexOf(user) !== -1) return ans;
+        }
+        for (const ans of promptObj.answers) {
+          const cands = [ans.name, ...(ans.aliases || [])].map(normalize);
+          for (const c of cands) {
+            const lim = c.length <= 4 ? 0 : (c.length <= 9 ? 1 : 2);
+            if (lim > 0 && editDistance(user, c, lim) <= lim) return ans;
+          }
+        }
+        return null;
+      }
+
+      /* --------------------------------------------------
+       * 6. STATE & DOM REFERENCES
+       * -------------------------------------------------- */
+      const TOTAL_PROMPTS = 7;
+      const ROUND_TIME = 25;
+      const RING_CIRC = 157.08;
+      const PX_PER_METER = 2.4;
+
+      const state = {
+        deck: [],
+        idx: 0,
+        totalDepth: 0,
+        totalScore: 0,
+        currentDepth: 0,
+        timeLeft: ROUND_TIME,
+        isDiving: false,
+        history: []
+      };
+
+      const el = {
+        world: document.getElementById('ocean-world'),
+        ambient: document.getElementById('ambient-life'),
+        tierLines: document.getElementById('tier-lines-layer'),
+        landmarks: document.getElementById('landmarks-layer'),
+        ruler: document.getElementById('depth-ruler'),
+        youPointer: document.getElementById('you-pointer'),
+        kelpL: document.getElementById('kelp-left'),
+        kelpR: document.getElementById('kelp-right'),
+        ambientKrill: document.getElementById('ambient-krill'),
+
+        hudDepth: document.getElementById('hud-depth'),
+        hudScore: document.getElementById('hud-score'),
+        hudPips: document.getElementById('hud-pips'),
+        hudCounter: document.getElementById('hud-prompt-counter'),
+
+        promptStage: document.getElementById('prompt-stage'),
+        promptKicker: document.getElementById('prompt-kicker'),
+        promptText: document.getElementById('prompt-text'),
+
+        divePillStage: document.getElementById('dive-pill-stage'),
+        diveAnswerPill: document.getElementById('dive-answer-pill'),
+
+        revealStage: document.getElementById('reveal-stage'),
+        revealCreature: document.getElementById('reveal-creature'),
+        revealTierTitle: document.getElementById('reveal-tier-title'),
+        revealAnswer: document.getElementById('reveal-answer'),
+        revealMeta: document.getElementById('reveal-meta'),
+        revealTagline: document.getElementById('reveal-tagline'),
+        viewBoardBtn: document.getElementById('view-board-btn'),
+        descendBtn: document.getElementById('descend-btn'),
+
+        missNotice: document.getElementById('miss-notice'),
+        missText: document.getElementById('miss-text'),
+        surfaceBtn: document.getElementById('surface-btn'),
+
+        dock: document.getElementById('dive-dock'),
+        ringWrap: document.getElementById('timer-ring-wrap'),
+        ringFg: document.getElementById('timer-ring-fg'),
+        ringText: document.getElementById('timer-ring-text'),
+        input: document.getElementById('answer-input'),
+        diveBtn: document.getElementById('dive-btn'),
+
+        menuBtn: document.getElementById('menu-btn'),
+        muteBtn: document.getElementById('mute-btn'),
+
+        boardModal: document.getElementById('board-modal'),
+        boardList: document.getElementById('board-list'),
+        closeBoardBtn: document.getElementById('close-board-btn'),
+
+        summary: document.getElementById('summary-overlay'),
+        sumRank: document.getElementById('sum-rank'),
+        sumDepth: document.getElementById('sum-depth'),
+        sumScore: document.getElementById('sum-score'),
+        sumBreakdown: document.getElementById('sum-breakdown'),
+        playAgainBtn: document.getElementById('play-again-btn')
+      };
+
+      /* --------------------------------------------------
+       * 7. BUILD OCEAN SCENERY, RULER, TIER LINES, LANDMARKS
+       * -------------------------------------------------- */
+      function mToY(meters) {
+        return Math.round(meters * PX_PER_METER + 160);
+      }
+
+      function buildOceanScenery() {
+        // Right-side vertical depth ruler
+        el.ruler.innerHTML = '';
+        for (let m = 0; m <= 1050; m += 50) {
+          const isMajor = m % 100 === 0;
+          const div = document.createElement('div');
+          div.className = 'ruler-tick ' + (isMajor ? 'major' : 'minor');
+          div.style.top = mToY(m) + 'px';
+          div.innerHTML = (isMajor ? '<span class="tick-label">' + (m === 0 ? '0m' : '-' + m + 'm') + '</span>' : '')
+            + '<span class="tick-line"></span>';
+          el.ruler.appendChild(div);
+        }
+
+        // Horizontal dashed tier lines
+        const tierLinesData = [
+          { cls: 'too-clever', depth: 150, text: 'TOO CLEVER · 15' },
+          { cls: 'schooler', depth: 300, text: 'SCHOOLER · 30' },
+          { cls: 'deep-cut', depth: 600, text: 'DEEP CUT · 60' },
+          { cls: 'krillion', depth: 950, text: 'KRILLION · 100' }
+        ];
+        el.tierLines.innerHTML = tierLinesData.map(t =>
+          '<div class="tier-line ' + t.cls + '" style="top:' + mToY(t.depth) + 'px;">'
+          + '<span class="tier-line-label">' + t.text + '</span></div>'
+        ).join('');
+
+        // Real-world depth landmarks
+        const landmarks = [
+          { depth: 200, side: 'right', text: 'most sunlight stops here' },
+          { depth: 332, side: 'right', text: 'deepest scuba dive ever - 332m' },
+          { depth: 400, side: 'left', text: 'sperm whales hunt below here' },
+          { depth: 1000, side: 'left', text: 'midnight zone begins' }
+        ];
+        el.landmarks.innerHTML = landmarks.map(l =>
+          '<div class="landmark ' + l.side + '" style="top:' + (mToY(l.depth) - 8) + 'px;">'
+          + (l.side === 'left' ? '<span class="lm-dash"></span><span>' + l.text + '</span>' : '<span>' + l.text + '</span><span class="lm-dash"></span>')
+          + '</div>'
+        ).join('');
+
+        // Dark fish silhouettes gliding horizontally
+        el.ambient.innerHTML = '';
+        for (let i = 0; i < 12; i++) {
+          const y = 140 + i * 200;
+          const dur = 16 + Math.random() * 14;
+          const delay = -Math.random() * 20;
+          const dir = i % 2 === 0 ? 'swimRight' : 'swimLeft';
+          const sz = 18 + Math.random() * 12;
+          const f = document.createElement('div');
+          f.className = 'fish-sprite';
+          f.style.top = y + 'px';
+          f.style.animation = dir + ' ' + dur + 's linear ' + delay + 's infinite';
+          f.innerHTML = '<svg width="' + sz + '" height="' + (sz * 0.48) + '" viewBox="0 0 24 12">'
+            + '<ellipse cx="14" cy="6" rx="8" ry="4" fill="#051320"/>'
+            + '<polygon points="6,6 0,1 0,11" fill="#051320"/></svg>';
+          el.ambient.appendChild(f);
+        }
+      }
+
+      /* --------------------------------------------------
+       * 8. BUBBLE STREAM & MINI GLOWING FISH HELPERS
+       * -------------------------------------------------- */
+      function spawnStreamBubble() {
+        const b = document.createElement('div');
+        b.className = 'stream-bubble';
+        const size = 4 + Math.random() * 7;
+        b.style.width = size + 'px';
+        b.style.height = size + 'px';
+        b.style.left = (window.innerWidth / 2 + (Math.random() - 0.5) * 90) + 'px';
+        b.style.top = (window.innerHeight * 0.46 + (Math.random() - 0.5) * 16) + 'px';
+        b.style.setProperty('--dx', ((Math.random() - 0.5) * 38) + 'px');
+        b.style.animationDuration = (0.9 + Math.random() * 0.7) + 's';
+        document.body.appendChild(b);
+        safeTimeout(() => b.remove(), 1700);
+      }
+
+      function startBubbleStream() {
+        if (bubbleIntervalId !== null) window.clearInterval(bubbleIntervalId);
+        bubbleIntervalId = window.setInterval(spawnStreamBubble, 90);
+      }
+
+      function stopBubbleStream() {
+        if (bubbleIntervalId !== null) {
+          window.clearInterval(bubbleIntervalId);
+          bubbleIntervalId = null;
+        }
+      }
+
+      function spawnMiniGlowFish(count) {
+        clearMiniGlowFish();
+        for (let i = 0; i < count; i++) {
+          const f = document.createElement('div');
+          f.className = 'mini-glow-fish';
+          const angle = (i / count) * Math.PI * 2;
+          const rx = Math.cos(angle) * 110;
+          const ry = Math.sin(angle) * 42;
+          f.style.left = (window.innerWidth / 2 + rx) + 'px';
+          f.style.top = (window.innerHeight * 0.48 + ry) + 'px';
+          f.style.animationDelay = (i * 0.25) + 's';
+          f.innerHTML = '<svg width="16" height="10" viewBox="0 0 16 10" shape-rendering="crispEdges">'
+            + '<rect x="5" y="2" width="7" height="6" fill="#7cecff"/>'
+            + '<rect x="1" y="2" width="3" height="2" fill="#4dd0e1"/>'
+            + '<rect x="1" y="6" width="3" height="2" fill="#4dd0e1"/>'
+            + '<rect x="9" y="4" width="2" height="2" fill="#09121e"/></svg>';
+          document.body.appendChild(f);
+        }
+      }
+
+      function clearMiniGlowFish() {
+        document.querySelectorAll('.mini-glow-fish').forEach(n => n.remove());
+      }
+
+      /* --------------------------------------------------
+       * 9. HUD, COUNTDOWN & GAME FLOW
+       * -------------------------------------------------- */
+      function renderPips() {
+        el.hudPips.innerHTML = '';
+        for (let i = 0; i < TOTAL_PROMPTS; i++) {
+          const p = document.createElement('div');
+          p.className = 'pip';
+          if (i < state.history.length) {
+            p.classList.add('done-' + state.history[i].tier);
+          } else if (i === state.idx) {
+            p.classList.add('active');
+          }
+          el.hudPips.appendChild(p);
+        }
+        const txt = 'PROMPT ' + Math.min(state.idx + 1, TOTAL_PROMPTS) + ' OF ' + TOTAL_PROMPTS;
+        el.hudCounter.textContent = txt;
+        el.promptKicker.textContent = txt;
+      }
+
+      function updateTimerRing() {
+        const ratio = Math.max(0, state.timeLeft / ROUND_TIME);
+        el.ringFg.setAttribute('stroke-dashoffset', (RING_CIRC * (1 - ratio)).toFixed(2));
+        el.ringText.textContent = String(Math.ceil(state.timeLeft));
+        el.ringWrap.classList.toggle('urgent', state.timeLeft <= 5 && state.timeLeft > 0);
+      }
+
+      function startCountdown() {
+        if (countdownId !== null) window.clearInterval(countdownId);
+        state.timeLeft = ROUND_TIME;
+        updateTimerRing();
+        countdownId = window.setInterval(() => {
+          if (state.isDiving) return;
+          state.timeLeft = Math.max(0, state.timeLeft - 0.1);
+          updateTimerRing();
+          if (state.timeLeft <= 0) {
+            window.clearInterval(countdownId);
+            countdownId = null;
+            handleDiveSubmit(true);
+          }
+        }, 100);
+      }
+
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+        }
+        return a;
+      }
+
+      function startRun() {
+        clearAllTimers();
+        clearMiniGlowFish();
+        state.deck = shuffle(PROMPTS).slice(0, TOTAL_PROMPTS);
+        state.idx = 0;
+        state.totalDepth = 0;
+        state.totalScore = 0;
+        state.currentDepth = 0;
+        state.history = [];
+        el.hudScore.textContent = '0';
+        el.hudDepth.textContent = '0m';
+        el.summary.classList.remove('visible');
+        el.boardModal.classList.remove('visible');
+        loadPrompt();
+      }
+
+      function loadPrompt() {
+        clearAllTimers();
+        clearMiniGlowFish();
+        const p = state.deck[state.idx];
+        if (!p) { showSummary(); return; }
+
+        state.currentDepth = 0;
+        el.world.style.transform = 'translate3d(0, 0, 0)';
+        el.hudDepth.textContent = '0m';
+        el.youPointer.classList.remove('visible');
+        el.kelpL.classList.remove('visible');
+        el.kelpR.classList.remove('visible');
+        el.ambientKrill.classList.remove('hidden');
+
+        el.divePillStage.classList.remove('active');
+        el.revealStage.classList.remove('visible');
+        el.descendBtn.classList.remove('visible');
+        el.missNotice.classList.remove('visible');
+
+        el.promptText.textContent = p.prompt;
+        el.promptStage.classList.remove('hidden-stage');
+        el.dock.classList.remove('hidden-dock');
+        el.input.value = '';
+        el.input.disabled = false;
+        el.diveBtn.disabled = false;
+
+        renderPips();
+        startCountdown();
+        safeTimeout(() => { if (el.input && !state.isDiving) el.input.focus(); }, 100);
+      }
+
+      function runDiveAnimation(answerName, tierKey) {
+        const info = TIER_INFO[tierKey];
+        const targetDepth = info.depth;
+        const targetY = mToY(targetDepth) - window.innerHeight * 0.5;
+        const startScroll = 0;
+        const endScroll = Math.max(0, targetY);
+        const duration = 1200 + targetDepth * 0.65;
+
+        el.promptStage.classList.add('hidden-stage');
+        el.dock.classList.add('hidden-dock');
+        el.missNotice.classList.remove('visible');
+        el.ambientKrill.classList.add('hidden');
+        el.youPointer.classList.add('visible');
+        el.kelpL.classList.add('visible');
+        el.kelpR.classList.add('visible');
+
+        el.diveAnswerPill.textContent = '“' + answerName.toUpperCase() + '”';
+        el.divePillStage.classList.add('active');
+        spawnMiniGlowFish(3);
+        startBubbleStream();
+        sfx.dive();
+
+        const startTime = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const currentScroll = startScroll + (endScroll - startScroll) * eased;
+          const displayDepth = Math.round(targetDepth * eased);
+
+          el.world.style.transform = 'translate3d(0, -' + currentScroll.toFixed(1) + 'px, 0)';
+          el.hudDepth.textContent = displayDepth + 'm';
+
+          if (t < 1) {
+            diveRafId = window.requestAnimationFrame(step);
+          } else {
+            diveRafId = null;
+            settleReveal(answerName, tierKey);
+          }
+        }
+        diveRafId = window.requestAnimationFrame(step);
+      }
+
+      function settleReveal(answerName, tierKey) {
+        const info = TIER_INFO[tierKey];
+        el.divePillStage.classList.remove('active');
+        clearMiniGlowFish();
+        // Keep gentle stream bubbling above settled creature
+        sfx.land(tierKey);
+
+        state.totalDepth += info.depth;
+        state.totalScore += info.pts;
+        state.currentDepth = info.depth;
+        state.history.push({ answer: answerName, tier: tierKey, depth: info.depth, pts: info.pts });
+
+        el.hudDepth.textContent = info.depth + 'm';
+        el.hudScore.textContent = String(state.totalScore);
+        renderPips();
+
+        el.revealCreature.innerHTML = info.svg;
+        el.revealTierTitle.textContent = info.label;
+        el.revealTierTitle.style.color = info.color;
+        el.revealTierTitle.style.textShadow = '0 0 18px ' + info.color;
+        el.revealAnswer.textContent = '“' + answerName + '”';
+        el.revealMeta.textContent = '+' + info.pts + ' PTS · sink ' + info.depth + 'm';
+        el.revealMeta.style.color = info.color;
+        el.revealTagline.textContent = info.tagline;
+
+        el.descendBtn.textContent = (state.idx === TOTAL_PROMPTS - 1) ? 'SUMMARY ▼' : 'DESCEND ▼';
+        el.revealStage.classList.add('visible');
+        el.descendBtn.classList.add('visible');
+        state.isDiving = false;
+      }
+
+      function handleDiveSubmit(timedOut) {
+        if (state.isDiving) return;
+        sfx.unlock();
+
+        const raw = el.input.value.trim();
+        const promptObj = state.deck[state.idx];
+        if (!promptObj) return;
+
+        if (!raw && !timedOut) {
+          el.dock.classList.remove('shake');
+          void el.dock.offsetWidth;
+          el.dock.classList.add('shake');
+          return;
+        }
+
+        const match = raw ? matchAnswer(raw, promptObj) : null;
+        if (!match) {
+          sfx.miss();
+          el.dock.classList.remove('shake');
+          void el.dock.offsetWidth;
+          el.dock.classList.add('shake');
+          el.missText.textContent = timedOut
+            ? 'Time up! Tap SURFACE to see valid answers.'
+            : '“' + raw + '” didn’t match — try again or tap SURFACE.';
+          el.missNotice.classList.add('visible');
+          el.input.value = '';
+          if (!timedOut) el.input.focus();
+          return;
+        }
+
+        clearAllTimers();
+        state.isDiving = true;
+        el.input.disabled = true;
+        el.diveBtn.disabled = true;
+        runDiveAnimation(match.name, match.tier);
+      }
+
+      function openDepthBoard() {
+        const promptObj = state.deck[state.idx];
+        if (!promptObj) return;
+        const order = { 'too-clever': 1, 'schooler': 2, 'deep-cut': 3, 'krillion': 4 };
+        const sorted = promptObj.answers.slice().sort((a, b) => order[a.tier] - order[b.tier]);
+        el.boardList.innerHTML = sorted.map(ans => {
+          const info = TIER_INFO[ans.tier];
+          return '<div class="board-row t-' + ans.tier + '">'
+            + '<strong style="color:#fff;">' + ans.name + '</strong>'
+            + '<span style="font-family:var(--font-pixel); font-size:10px; color:' + info.color + ';">'
+            + info.label + ' · ' + info.depth + 'm</span></div>';
+        }).join('');
+        el.boardModal.classList.add('visible');
+      }
+
+      function showSummary() {
+        clearAllTimers();
+        clearMiniGlowFish();
+        el.revealStage.classList.remove('visible');
+        el.descendBtn.classList.remove('visible');
+        el.promptStage.classList.add('hidden-stage');
+        el.dock.classList.add('hidden-dock');
+        el.youPointer.classList.remove('visible');
+
+        let rank = 'Surface Skimmer';
+        if (state.totalDepth >= 4200) rank = 'Krillion Legend';
+        else if (state.totalDepth >= 3000) rank = 'Abyssal Physicist';
+        else if (state.totalDepth >= 1800) rank = 'Midwater Diver';
+
+        el.sumRank.textContent = rank;
+        el.sumDepth.textContent = state.totalDepth + 'm';
+        el.sumScore.textContent = String(state.totalScore);
+        el.sumBreakdown.innerHTML = state.history.map((h, i) => {
+          const info = TIER_INFO[h.tier] || { color: '#6f8da6', label: 'SURFACE' };
+          return '<div class="board-row t-' + h.tier + '">'
+            + '<span><span style="color:var(--text-muted);">#' + (i + 1) + '</span> <strong style="color:#fff;">' + h.answer + '</strong></span>'
+            + '<span style="font-family:var(--font-pixel); font-size:10px; color:' + info.color + ';">' + h.depth + 'm</span></div>';
+        }).join('');
+
+        sfx.land('krillion');
+        el.summary.classList.add('visible');
+      }
+
+      /* --------------------------------------------------
+       * 10. EVENT LISTENERS
+       * -------------------------------------------------- */
+      el.dock.addEventListener('submit', e => {
+        e.preventDefault();
+        handleDiveSubmit(false);
+      });
+
+      el.descendBtn.addEventListener('click', () => {
+        stopBubbleStream();
+        if (state.idx < TOTAL_PROMPTS - 1) {
+          state.idx += 1;
+          loadPrompt();
+        } else {
+          showSummary();
+        }
+      });
+
+      el.surfaceBtn.addEventListener('click', () => {
+        clearAllTimers();
+        state.history.push({ answer: 'Surfaced', tier: 'miss', depth: 0, pts: 0 });
+        renderPips();
+        el.missNotice.classList.remove('visible');
+        openDepthBoard();
+        el.promptStage.classList.add('hidden-stage');
+        el.dock.classList.add('hidden-dock');
+        el.descendBtn.textContent = (state.idx === TOTAL_PROMPTS - 1) ? 'SUMMARY ▼' : 'DESCEND ▼';
+        el.descendBtn.classList.add('visible');
+      });
+
+      el.viewBoardBtn.addEventListener('click', openDepthBoard);
+      el.closeBoardBtn.addEventListener('click', () => el.boardModal.classList.remove('visible'));
+      el.muteBtn.addEventListener('click', () => {
+        sfx.muted = !sfx.muted;
+        el.muteBtn.textContent = sfx.muted ? '🔇' : '🔊';
+      });
+      el.menuBtn.addEventListener('click', startRun);
+      el.playAgainBtn.addEventListener('click', startRun);
+
+      // Boot
+      buildOceanScenery();
+      startRun();
+    })();
+  </script>
+</body>
+</html>
